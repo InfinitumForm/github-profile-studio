@@ -182,4 +182,4 @@ The v1.0.0 release candidate has 20 passing offline tests with synthetic API fix
 
 ## License
 
-[MIT](LICENSE). Designed in the Infinitum Form visual style.
+[MIT](LICENSE). Designed in the [INFINITUM FORM](https://infinitumform.com/) visual style.
