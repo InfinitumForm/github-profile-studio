@@ -38,7 +38,7 @@ Create or open a **public personal repository** with exactly the same name as yo
 
 ### 2. Copy the project files
 
-[Download the project ZIP](https://github.com/InfinitumForm/github-profile-studio/archive/refs/heads/main.zip) and extract it outside your profile repository. Copy the following paths into your profile repository:
+[Download the v1.0.0 release ZIP](https://github.com/InfinitumForm/github-profile-studio/archive/refs/tags/v1.0.0.zip) (or browse the [available releases](https://github.com/InfinitumForm/github-profile-studio/releases)) and extract it outside your profile repository. Copy the following paths into your profile repository:
 
 ```text
 assets/
@@ -178,7 +178,7 @@ PROFILE.md           Copy-ready profile README sections
 
 Bug reports and focused pull requests are welcome. Keep the standard-library-only architecture, Infinitum Form visual identity and least-privilege security model intact. Never include credentials or private repository data in issues or tests.
 
-The v1.0.0 release candidate has 20 passing offline tests with synthetic API fixtures. Live verification of the reusable workflow, including default-mode authentication, the classic token scope response and scheduled runs, is still required. See [RELEASE.md](RELEASE.md) and [CHANGELOG.md](CHANGELOG.md).
+[Version 1.0.0](https://github.com/InfinitumForm/github-profile-studio/releases/tag/v1.0.0) is the initial public release. All 20 offline automated tests passed locally and in GitHub Actions using synthetic API fixtures. End-to-end verification of the reusable workflow with real GitHub credentials, including default-mode authentication, classic token scope validation and scheduled runs, remains open. See [RELEASE.md](RELEASE.md) for verification status and [CHANGELOG.md](CHANGELOG.md) for version history.
 
 ## License
 
