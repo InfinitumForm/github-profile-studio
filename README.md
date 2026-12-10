@@ -1,44 +1,185 @@
 # GitHub Profile Studio
 
-A self-contained GitHub profile dashboard with contribution history, customizable SVG graphics, and native light and dark mode. Designed in the Infinitum Form visual style without a logo or external image service.
+**Your profile. Your data. Your infrastructure.**
+
+Turn your GitHub profile README into a professional, automatically updated engineering dashboard. GitHub Profile Studio generates personalized banners, contribution statistics, historical charts and technology stack cards in a consistent visual style, with native light and dark theme support.
+
+No external hosting, no tracking or telemetry, and no third-party Python dependencies. Your graphics are generated in your own repository and your credentials remain under your control.
+
+[Live profile example](https://github.com/InfinitumForm) | [Quick start](#quick-start) | [Private contributions](#private-contributions-optional) | [Configuration](#configuration) | [Security](SECURITY.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg">
-  <img src="./assets/banner-light.svg" alt="Example profile banner" width="100%">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg">
+  <img src="./assets/banner-light.svg" alt="Customizable GitHub Profile Studio banner" width="100%">
 </picture>
+
+## What your profile can look like
+
+[![InfinitumForm GitHub profile with a personalized banner and contribution dashboard](./docs/profile-example.webp)](https://github.com/InfinitumForm)
+
+*Real profile example captured on December 9, 2026, from the original implementation. The reusable version retains the same design language and uses a more compact annual chart. The displayed figures belong to the example account; new installations start with pending activity graphics until their first successful API run.*
+
+## Features
+
+- Personalized SVG banner and technology stack card, configured through one JSON file.
+- GitHub contribution history from account creation, a rolling 365-day activity calendar and a year-by-year bar chart.
+- Public activity and optional private contribution aggregates, subject to GitHub visibility and access rules.
+- Automatic light and dark graphics using GitHub README picture elements.
+- Scheduled updates through GitHub Actions, approximately every six hours, with manual refresh available.
+- No separate server, database, external image service, telemetry or Python package installation.
+- Validated SVG output and fail-closed API handling: unsuccessful data retrieval does not publish replacement metrics.
 
 ## Quick start
 
-1. Create or open the public repository named after your personal GitHub username (`USERNAME/USERNAME`). See [GitHub's profile README setup](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/managing-your-profile-readme).
-2. From the project ZIP, copy `assets/`, `templates/`, `scripts/`, `tests/`, `config.json`, and `.github/workflows/profile-metrics.yml` to the same paths in your profile repository. Merge the copied files into existing directories and review any filename collisions. Copy `.github/workflows/tests.yml` if you want standalone CI. Include the project's [MIT notice](LICENSE) with the copied files. If your repository already has a license, keep the MIT notice in a separate file.
-3. Edit `config.json` with your display text and three stack groups. Each group has a label and two lines. Use an empty string for an unused second line. Leave `include_private` set to `false` to use the built-in repository token.
-4. Paste the sections you want from [PROFILE.md](PROFILE.md) into your existing root `README.md`. Keep the relative `./assets/` paths for both themes.
-5. Commit and push your setup to the default branch. Enable GitHub Actions if needed, then select **Actions → Update profile metrics → Run workflow** and choose the default branch. Repository rules must allow the workflow's `GITHUB_TOKEN` to write its SVG commit to that branch.
+### 1. Prepare your profile repository
 
-The checked-in activity graphics display a pending message until the first successful run. The workflow is scheduled approximately every six hours on the default branch of the public profile repository. GitHub can delay scheduled runs or disable them after 60 days of repository inactivity. [GitHub Actions schedule reference](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+Create or open a **public personal repository** with exactly the same name as your GitHub username (`USERNAME/USERNAME`). A root `README.md` is required for GitHub to display it on your profile. See [GitHub's profile README documentation](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/managing-your-profile-readme).
 
-## Private contribution mode (optional)
+### 2. Copy the project files
 
-To include private contributions GitHub makes available to your account, create a classic personal access token with **only `read:user`** selected and a short expiration. Save it as an Actions repository secret named `PROFILE_METRICS_TOKEN`, set `include_private` to `true` in `config.json` on your default branch, and rerun the workflow. The token must belong to the profile owner. GitHub must confirm the exact scope in its API response for the run to proceed.
+[Download the project ZIP](https://github.com/InfinitumForm/github-profile-studio/archive/refs/heads/main.zip) and extract it outside your profile repository. Copy the following paths into your profile repository:
 
-Keep credentials in Actions secrets or in your local environment. The PAT authenticates GraphQL queries in private mode. The temporary repository `GITHUB_TOKEN` authenticates default-mode queries and pushes the generated SVGs in both modes. A missing, invalid, or unverifiable private token stops the run.
+```text
+assets/
+templates/
+scripts/
+tests/
+config.json
+.github/workflows/profile-metrics.yml
+```
 
-## What the metrics show
+Copy `.github/workflows/tests.yml` if you also want standalone CI. Retain the project's [MIT copyright and permission notice](LICENSE) with the copied files; if your repository already has a license, keep the notice in a separate file.
 
-The activity card uses 365 UTC calendar dates including the current partial day. History is grouped by UTC calendar year from account creation, with the current year counted through the time of the run. The lifetime figure sums those yearly GitHub calendar totals. The public repository count includes public repositories owned by your account that the token can see.
+Merge the directories carefully and review filename collisions. Do not overwrite unrelated files, your existing README or existing workflows. Do not copy the project documentation or example screenshot into your profile unless you want them there.
 
-GitHub's contribution rules, profile settings, token access, and organization restrictions determine which activity is available. Default mode can show anonymized restricted counts when the profile owner shares them. The separate restricted figure is informational and is never added to the calendar total. The generated activity cards contain aggregate numbers and dates. Daily and yearly history can reveal work patterns and earlier graphics remain in public Git history. [GitHub GraphQL user reference](https://docs.github.com/en/graphql/reference/users) · [Security notes](SECURITY.md)
+### 3. Configure your profile
 
-## Local use
+Edit `config.json` with your name, title, tagline and technology stack. Leave `include_private` set to `false` for the default repository-token mode. See [Configuration](#configuration) below.
 
-Python 3.10+ and the standard library are sufficient. Run `python scripts/update_metrics.py --static-only` to generate the banner and stack without credentials or network requests. For live metrics, set `GITHUB_TOKEN` for default mode or `PROFILE_METRICS_TOKEN` for private mode in your environment, then run `python scripts/update_metrics.py --login YOUR_USERNAME`. Keep secrets out of shell history.
+### 4. Add the graphics to your README
 
-Run `python -m unittest discover -s tests -v` for offline tests. The generator validates all SVGs before replacement. An API error or incomplete calendar stops the workflow before it commits new graphics. If the push fails, check the Actions log for repository rules or intervening commits on the default branch and rerun after resolving the cause.
+Copy the sections you want from [PROFILE.md](PROFILE.md) into your profile repository's root `README.md`. If you are starting with an empty profile, you can use that file as your README instead. Keep the relative `./assets/` paths so both themes resolve correctly.
 
-## Design
+### 5. Generate the graphics
 
-The default design uses the original Infinitum Form palette (#07BAB9 and #203B4E), diagonal banner geometry, restrained typography, adaptive SVGs, an annual activity calendar and a year-by-year bar chart. Display content is configurable; the palette is intentionally fixed in this first version.
+Commit and push the files to your profile repository's default branch. Enable GitHub Actions if necessary. In your profile repository, open **Actions > Update profile metrics > Run workflow**, choose the default branch and run it.
 
-## Status
+The workflow tests the generator, queries GitHub, generates the six SVG assets and commits the updated graphics. Repository policies must allow the workflow's `GITHUB_TOKEN` to write its SVG commit to the default branch. The supplied workflow requests the necessary repository-content permission; do not grant unrelated permissions.
 
-The v1.0.0 release candidate uses synthetic fixtures for offline tests. See the [release checklist](RELEASE.md) for the remaining live checks and [changelog](CHANGELOG.md) for release notes.
+After a successful run, reload your profile. If you still see an old image, inspect `assets/activity-light.svg` or `assets/activity-dark.svg` on your default branch first. GitHub or browser image caching may delay the visible update.
+
+The initial activity graphics intentionally show a pending state. Scheduled updates run approximately every six hours on the default branch of the public personal profile repository. GitHub may delay scheduled runs or disable them after 60 days of repository inactivity. See the [schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+
+## Configuration
+
+All display settings are in [config.json](config.json). No Python editing is necessary for typical profile customization.
+
+```json
+{
+  "profile": {
+    "name": "Your Name",
+    "title": "Software Engineer & Architect",
+    "eyebrow": "SOFTWARE ENGINEERING",
+    "tagline": "Reliable software. Thoughtful architecture. Long-term value.",
+    "specialties": "APPLICATIONS  /  APIs  /  DATABASES  /  INFRASTRUCTURE"
+  },
+  "stack": [
+    {"label": "APPLICATIONS", "line1": "PHP / JavaScript / Python", "line2": ""},
+    {"label": "DATA & INTEGRATIONS", "line1": "MySQL / Redis", "line2": "REST APIs"},
+    {"label": "INFRASTRUCTURE", "line1": "Linux / Docker / Nginx", "line2": "Git"}
+  ],
+  "include_private": false
+}
+```
+
+Exactly three stack groups are required. Each group has a label and two lines; use an empty string for an unused line. The generator validates display text lengths: name 40, title 70, eyebrow 60, tagline 85, specialties 90, and each stack field 32 characters. The default Infinitum Form palette (#07BAB9 and #203B4E) is fixed in v1.0.0; the text content is configurable.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/stack-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/stack-light.svg">
+  <img src="./assets/stack-light.svg" alt="Example technology and infrastructure card" width="100%">
+</picture>
+
+## Private contributions (optional)
+
+The default mode uses the built-in repository token. To include private contributions GitHub makes available to your account:
+
+1. Create a [classic personal access token](https://github.com/settings/tokens/new) with **only `read:user`** selected and a short expiration. Do not grant `repo` or `workflow` scopes.
+2. In your profile repository, open **Settings > Secrets and variables > Actions > New repository secret**.
+3. Name the secret `PROFILE_METRICS_TOKEN` and paste the token into the secret value. Never paste it into JSON, Python, Markdown or workflow source files.
+4. Set `include_private` to `true` in `config.json`, commit the change to your default branch and run the workflow again.
+
+The token must belong to the profile owner. The generator requires GitHub to confirm the exact `read:user` scope. A missing, invalid, or unverifiable private token stops generation rather than silently falling back to incomplete statistics.
+
+The PAT is used for GraphQL queries in private mode. The temporary repository `GITHUB_TOKEN` is used for default-mode queries and for pushing generated SVGs in both modes. No private repository source access is required by this design. Revoke unused tokens and keep credentials in Actions secrets or your local environment.
+
+## Available metrics
+
+| Metric | What it measures |
+| --- | --- |
+| Lifetime contributions | Sum of available GitHub calendar totals from account creation |
+| Contributions / 365 days | Total contributions recorded in the rolling window |
+| Commit contributions / 365 days | GitHub-recorded commit contributions, not raw Git commit counts |
+| Active days / 365 days | Days with at least one recorded contribution |
+| Pull requests / 365 days | Recorded pull request contributions |
+| PR reviews / 365 days | Recorded pull request review contributions |
+| Public repositories | Visible public repositories owned by the account |
+| GitHub member since | Account creation year |
+| Contribution calendar | Daily activity levels across 365 UTC calendar dates |
+| Contributions by calendar year | Available activity grouped by UTC calendar year |
+| Restricted contributions | Informational count reported by GitHub, when nonzero |
+
+The 365-day window includes the current partial UTC day. The current calendar year is counted through the run time. Restricted contributions are not added separately to the calendar total, avoiding double counting.
+
+GitHub's contribution rules, profile settings, token access and organization policies determine the available data. Default mode may include anonymized restricted activity when the profile owner shares it. Private mode does not guarantee access to every commit or contribution ever made, and work on other platforms is not included. See the [GitHub GraphQL user reference](https://docs.github.com/en/graphql/reference/users).
+
+## Privacy and security
+
+There is no telemetry and no project-operated analytics endpoint. The generator requests profile identity and aggregate contribution data from GitHub's API; it does not request private repository names, source code or commit messages for its output. SVG files contain aggregate numbers, dates and configured display text.
+
+Public graphics and their Git history can reveal activity patterns. Keep secrets out of public files, review generator and workflow changes before merging, and use GitHub-hosted runners rather than a personal workstation. See [SECURITY.md](SECURITY.md) for details and vulnerability reporting.
+
+## Local use and testing
+
+Python 3.10+ and the standard library are sufficient. Generate only the banner and stack without credentials or network requests:
+
+```bash
+python scripts/update_metrics.py --static-only
+```
+
+For live metrics, set `GITHUB_TOKEN` in your environment for default mode or `PROFILE_METRICS_TOKEN` for private mode, matching `include_private` in your configuration. Keep secrets out of shell history. Then run:
+
+```bash
+python scripts/update_metrics.py --login YOUR_USERNAME
+```
+
+Run the offline test suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The generator validates all SVGs before replacement. An API error or incomplete calendar stops the workflow before it commits new graphics. If the push fails, inspect the Actions log for repository policies or intervening commits on the default branch, resolve the cause and rerun.
+
+## Project structure
+
+```text
+.github/workflows/   Automation and CI
+assets/              Generated light and dark SVGs
+scripts/             Python generator
+templates/           Banner and stack SVG templates
+tests/               Offline test suite
+config.json          Profile configuration
+PROFILE.md           Copy-ready profile README sections
+```
+
+## Contributing and release status
+
+Bug reports and focused pull requests are welcome. Keep the standard-library-only architecture, Infinitum Form visual identity and least-privilege security model intact. Never include credentials or private repository data in issues or tests.
+
+The v1.0.0 release candidate has 20 passing offline tests with synthetic API fixtures. Live verification of the reusable workflow, including default-mode authentication, the classic token scope response and scheduled runs, is still required. See [RELEASE.md](RELEASE.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE). Designed in the Infinitum Form visual style.
