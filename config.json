@@ -11,5 +11,6 @@
     {"label": "DATA & INTEGRATIONS", "line1": "MySQL / Redis", "line2": "REST APIs"},
     {"label": "INFRASTRUCTURE", "line1": "Linux / Docker / Nginx", "line2": "Git"}
   ],
-  "include_private": false
+  "include_private": false,
+  "animate_activity": false
 }

@@ -26,6 +26,7 @@ No external hosting, no tracking or telemetry, and no third-party Python depende
 - GitHub contribution history from account creation, a rolling 365-day activity calendar and a year-by-year bar chart.
 - Public activity and optional private contribution aggregates, subject to GitHub visibility and access rules.
 - Automatic light and dark graphics using GitHub README picture elements.
+- Optional animated activity heatmap with independently shimmering cells and contribution-based intensity, without JavaScript.
 - Scheduled updates through GitHub Actions, approximately every six hours, with manual refresh available.
 - No separate server, database, external image service, telemetry or Python package installation.
 - Validated SVG output and fail-closed API handling: unsuccessful data retrieval does not publish replacement metrics.
@@ -38,7 +39,7 @@ Create or open a **public personal repository** with exactly the same name as yo
 
 ### 2. Copy the project files
 
-[Download the v1.0.0 release ZIP](https://github.com/InfinitumForm/github-profile-studio/archive/refs/tags/v1.0.0.zip) (or browse the [available releases](https://github.com/InfinitumForm/github-profile-studio/releases)) and extract it outside your profile repository. Copy the following paths into your profile repository:
+[Download the latest release](https://github.com/InfinitumForm/github-profile-studio/releases/latest) (or browse the [available releases](https://github.com/InfinitumForm/github-profile-studio/releases)) and extract it outside your profile repository. Copy the following paths into your profile repository:
 
 ```text
 assets/
@@ -89,17 +90,34 @@ All display settings are in [config.json](config.json). No Python editing is nec
     {"label": "DATA & INTEGRATIONS", "line1": "MySQL / Redis", "line2": "REST APIs"},
     {"label": "INFRASTRUCTURE", "line1": "Linux / Docker / Nginx", "line2": "Git"}
   ],
-  "include_private": false
+  "include_private": false,
+  "animate_activity": false
 }
 ```
 
-Exactly three stack groups are required. Each group has a label and two lines; use an empty string for an unused line. The generator validates display text lengths: name 40, title 70, eyebrow 60, tagline 85, specialties 90, and each stack field 32 characters. The default Infinitum Form palette (#07BAB9 and #203B4E) is fixed in v1.0.0; the text content is configurable.
+Exactly three stack groups are required. Each group has a label and two lines; use an empty string for an unused line. The generator validates display text lengths: name 40, title 70, eyebrow 60, tagline 85, specialties 90, and each stack field 32 characters. The default Infinitum Form palette (#07BAB9 and #203B4E) remains fixed; the text content is configurable.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/stack-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="./assets/stack-light.svg">
   <img src="./assets/stack-light.svg" alt="Example technology and infrastructure card" width="100%">
 </picture>
+
+## Animated activity heatmap (optional)
+
+Enable `animate_activity` in `config.json` to turn your contribution calendar into a gently shimmering activity display:
+
+```json
+"animate_activity": true
+```
+
+Each active day has its own deterministic animation phase, duration and rhythm. The highlight intensity depends on GitHub's contribution level and the day's contribution volume band, while inactive days, the original heatmap colors, the annual chart and all metrics remain unchanged. Light and dark themes are supported.
+
+The animation is generated directly in SVG using native SVG animation elements. There is no JavaScript, extra API request, external dependency or additional GitHub Actions run. The animation repeats in compatible viewers; the original static cells remain visible if animation is unsupported or reduced motion is preferred.
+
+Existing v1.0.0 configurations continue to work without changes. To upgrade, replace `scripts/update_metrics.py`, add the optional boolean to your existing configuration without overwriting your profile details, and run the existing metrics workflow. Set it back to `false` and rerun the workflow to disable the effect. The `--static-only` command does not regenerate activity graphics.
+
+**Privacy:** the animation reveals an additional approximate daily activity-volume band (1, 2-3, 4-7, 8-15, 16-31 or 32+ contributions). The exact daily count is not embedded as a separate value. Consider this before enabling it for a profile that includes private activity. The feature is disabled by default.
 
 ## Private contributions (optional)
 

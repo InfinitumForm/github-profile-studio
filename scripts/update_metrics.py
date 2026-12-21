@@ -1,5 +1,6 @@
 """Publish only aggregate GitHub profile metrics, in light and dark SVGs."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -195,7 +196,54 @@ def fit_text(value, width, size, spacing=0):
     return f' textLength="{width:g}" lengthAdjust="spacingAndGlyphs"' if estimated > width else ""
 
 
-def render(data, theme, now):
+# Hide only the animated overlay when reduced motion is requested.
+TWINKLE_STYLE = (
+    '<style>@media (prefers-reduced-motion: reduce) '
+    '{ .activity-twinkle { display: none; } }</style>'
+)
+
+
+def twinkle_overlay(day, contributions, level, theme, x, y):
+    """Render a self-contained SVG highlight for an active calendar cell."""
+    if contributions == 0 or level == 0:
+        return ""
+
+    # Stable date-derived timing avoids synchronized animations and keeps both
+    # themes in phase without exposing the exact daily contribution count.
+    digest = hashlib.sha256(day.isoformat().encode("ascii")).digest()
+
+    def unit(index):
+        return int.from_bytes(digest[index:index+2], "big") / 65535
+
+    # Count bands (1, 2-3, 4-7, 8-15, 16-31, 32+) complement GitHub's
+    # contribution levels. Do not encode exact daily counts in the public SVG.
+    volume = min(contributions.bit_length(), 6) / 6
+    strength = 0.65 * (level / 4) + 0.35 * volume
+    peak = 0.15 + 0.55 * strength
+    duration = 5.5 + 5.5 * unit(0) - 1.5 * strength
+    phase = duration * unit(2)
+    accent = "#83dcdb" if theme == "dark" else "#07BAB9"
+    highlight = "#e6edf3" if theme == "dark" else accent
+
+    # Uneven keyframes and smooth interpolation create a gentle shimmer.
+    rise = 0.16 + 0.12 * unit(4)
+    echo = 0.61 + 0.12 * unit(6)
+    middle = 0.18 + 0.35 * unit(8)
+    values = f"0;{peak:.3f};{peak * middle:.3f};{peak * 0.68:.3f};0;0"
+    times = f"0;{rise:.4f};0.46;{echo:.4f};0.87;1"
+    return (
+        f'<rect class="activity-twinkle" aria-hidden="true" x="{x}" y="{y}" '
+        f'width="12" height="10" rx="2" fill="{highlight}" stroke="{accent}" '
+        'stroke-width="0.8" opacity="0">'
+        f'<animate attributeName="opacity" values="{values}" keyTimes="{times}" '
+        'calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;'
+        '0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" '
+        f'dur="{duration:.4f}s" begin="-{phase:.4f}s" repeatCount="indefinite"/>'
+        '</rect>'
+    )
+
+
+def render(data, theme, now, animate_activity=False):
     """Render only validated counts, dates, and fixed labels; no repository details."""
     background, border, primary, muted, heat = PALETTES[theme]
     years = data["years"]
@@ -205,6 +253,8 @@ def render(data, theme, now):
              f'<rect x="1" y="1" width="958" height="{height-2}" rx="8" fill="{background}" stroke="{border}"/>',
              '<g font-family="Arial,Helvetica,sans-serif">',
              '<rect x="28" y="18" width="24" height="3" fill="#07BAB9"/>']
+    if animate_activity:
+        parts.insert(1, TWINKLE_STYLE)
 
     def text(x, y, value, size=12, color=muted, weight=400, anchor="start", width=None):
         value = str(value)
@@ -238,8 +288,11 @@ def render(data, theme, now):
         column, row = divmod((day-sunday).days, 7)
         if day not in data["days"]:
             continue
-        _, level = data["days"][day]
-        parts.append(f'<rect x="{28+column*16.8:.1f}" y="{223+row*13}" width="12" height="10" rx="2" fill="{heat[level]}"/>')
+        contributions, level = data["days"][day]
+        x, y = f"{28+column*16.8:.1f}", 223+row*13
+        parts.append(f'<rect x="{x}" y="{y}" width="12" height="10" rx="2" fill="{heat[level]}"/>')
+        if animate_activity and contributions > 0:
+            parts.append(twinkle_overlay(day, contributions, level, theme, x, y))
     text(28, 331, "Contributions by calendar year", 15, primary, 600)
     max_count = max(1, max(years.values()))
     slot = 904 / len(years)
@@ -264,10 +317,13 @@ def read_config():
     config = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
     profile = config["profile"]
     limits = {"name": 40, "title": 70, "eyebrow": 60, "tagline": 85, "specialties": 90}
-    if set(config) != {"profile", "stack", "include_private"} or set(profile) != set(limits):
+    required = {"profile", "stack", "include_private"}
+    if not required <= set(config) <= required | {"animate_activity"} or set(profile) != set(limits):
         raise ValueError("Invalid configuration keys.")
     if type(config["include_private"]) is not bool:
         raise ValueError("include_private must be boolean.")
+    if type(config.get("animate_activity", False)) is not bool:
+        raise ValueError("animate_activity must be boolean.")
     def check(value, limit):
         if not isinstance(value, str) or len(value) > limit or any(
             ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF or c in "\ufffe\uffff" for c in value
@@ -346,7 +402,10 @@ def main():
             raise MetricsError("Expected a classic PAT with only read:user scope.")
         now = datetime.now(timezone.utc).replace(microsecond=0)
         data = fetch_metrics(token, now, login, private)
-        variants.update({f"activity-{theme}.svg": render(data, theme, now) for theme in PALETTES})
+        variants.update({
+            f"activity-{theme}.svg": render(data, theme, now, config.get("animate_activity", False))
+            for theme in PALETTES
+        })
     write_assets(variants)
     print("Profile SVGs generated successfully.")
 

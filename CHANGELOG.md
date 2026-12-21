@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0
+
+- Added an opt-in animated contribution heatmap with independent per-day timing and activity-based highlight intensity in both themes.
+- Native SVG animation, with a static fallback and reduced-motion support; no new dependencies, API calls or workflow permissions.
+- Added the optional `animate_activity` configuration setting, disabled by default and compatible with existing v1.0.0 configurations.
+- Animation uses coarse daily contribution bands rather than publishing exact per-day counts.
+
 ## v1.0.0 release candidate
 
 - Infinitum Form banner, technology stack, activity heatmap, and calendar-year history in adaptive light and dark SVGs.
