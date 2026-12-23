@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "name": "Monochrome",
+  "colors": {
+    "light": {
+      "background": "#ffffff",
+      "border": "#d6d6d6",
+      "primary": "#232323",
+      "muted": "#5c5c5c",
+      "heat": [
+        "#eeeeee",
+        "#d3d3d3",
+        "#a6a6a6",
+        "#717171",
+        "#333333"
+      ],
+      "accent": "#555555",
+      "glow": "#555555",
+      "highlight": "#555555",
+      "banner_background": "#f2f2f2",
+      "banner_primary": "#232323",
+      "banner_muted": "#5c5c5c",
+      "banner_decor": "#232323"
+    },
+    "dark": {
+      "background": "#151515",
+      "border": "#3c3c3c",
+      "primary": "#f4f4f4",
+      "muted": "#b4b4b4",
+      "heat": [
+        "#252525",
+        "#454545",
+        "#737373",
+        "#afafaf",
+        "#f0f0f0"
+      ],
+      "accent": "#afafaf",
+      "glow": "#f0f0f0",
+      "highlight": "#f4f4f4",
+      "banner_background": "#252525",
+      "banner_primary": "#f4f4f4",
+      "banner_muted": "#b4b4b4",
+      "banner_decor": "#f4f4f4"
+    }
+  },
+  "calendar": {
+    "cell_width": 12,
+    "cell_height": 10,
+    "column_step": 16.8,
+    "row_step": 13,
+    "radius": 5
+  },
+  "display": {
+    "metrics": [
+      "lifetime",
+      "annual",
+      "commits",
+      "active_days",
+      "pull_requests",
+      "reviews",
+      "public_repos",
+      "created_year"
+    ],
+    "show_history": true
+  },
+  "animation": {
+    "intensity": 1,
+    "speed": 1
+  }
+}

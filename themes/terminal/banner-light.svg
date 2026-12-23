@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="270" viewBox="0 0 960 270" role="img" aria-labelledby="title desc">
+<title id="title">{{NAME}}</title><desc id="desc">{{TITLE}}</desc>
+<defs><clipPath id="frame"><rect width="960" height="270" rx="8"/></clipPath></defs>
+<g clip-path="url(#frame)"><rect width="960" height="270" fill="{{BANNER_BACKGROUND}}"/>
+<path d="M786 0H960V270H618Z" fill="{{BANNER_DECOR}}" opacity=".055"/><path d="M870 0H960V270H702Z" fill="{{ACCENT}}" opacity=".13"/><path d="M950 0H960V270H782Z" fill="{{ACCENT}}" opacity=".24"/>
+<g font-family="Consolas,Monaco,monospace"><rect x="44" y="36" width="35" height="3" fill="{{ACCENT}}"/><text x="44" y="61" fill="{{BANNER_MUTED}}" font-size="12" letter-spacing="2.4">{{EYEBROW}}</text>
+<text x="42" y="116" fill="{{BANNER_PRIMARY}}" font-size="46" font-weight="600" letter-spacing="-1">{{NAME}}</text>
+<text x="44" y="150" fill="{{BANNER_PRIMARY}}" font-size="22">{{TITLE}}</text>
+<text x="44" y="190" fill="{{BANNER_MUTED}}" font-size="16">{{TAGLINE}}</text>
+<text x="44" y="238" fill="{{BANNER_MUTED}}" font-size="13" letter-spacing=".7">{{SPECIALTIES}}</text></g></g></svg>

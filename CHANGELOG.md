@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.0
+
+- Introduced a versioned local SVG theme format and four bundled themes: Infinitum, Midnight, Terminal and Monochrome.
+- Customize light/dark colors, SVG templates, calendar cell geometry, displayed metrics and history visibility.
+- Configure animation intensity and speed independently of the underlying contribution data.
+- Retained the original Infinitum output and legacy configuration behavior. No additional dependencies, API calls, secrets or workflow changes.
+- Validate theme paths, settings and local declarative SVG templates before requesting metrics.
+
 ## v1.1.0
 
 - Added an opt-in animated contribution heatmap with independent per-day timing and activity-based highlight intensity in both themes.

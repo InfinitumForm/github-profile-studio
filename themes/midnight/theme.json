@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "name": "Midnight",
+  "colors": {
+    "light": {
+      "background": "#faf8ff",
+      "border": "#ded6f2",
+      "primary": "#302052",
+      "muted": "#62537e",
+      "heat": [
+        "#eeeaf7",
+        "#ddd0fb",
+        "#b49be9",
+        "#8b5ed6",
+        "#513090"
+      ],
+      "accent": "#8056c7",
+      "glow": "#8056c7",
+      "highlight": "#8056c7",
+      "banner_background": "#f0eafa",
+      "banner_primary": "#302052",
+      "banner_muted": "#62537e",
+      "banner_decor": "#513090"
+    },
+    "dark": {
+      "background": "#101225",
+      "border": "#34334d",
+      "primary": "#f2edff",
+      "muted": "#b4a9d3",
+      "heat": [
+        "#23243a",
+        "#392768",
+        "#6344a1",
+        "#956de0",
+        "#cbb3ff"
+      ],
+      "accent": "#956de0",
+      "glow": "#cbb3ff",
+      "highlight": "#f2edff",
+      "banner_background": "#201a3e",
+      "banner_primary": "#f2edff",
+      "banner_muted": "#e5dafa",
+      "banner_decor": "#e5dafa"
+    }
+  },
+  "calendar": {
+    "cell_width": 12,
+    "cell_height": 10,
+    "column_step": 16.8,
+    "row_step": 13,
+    "radius": 2
+  },
+  "display": {
+    "metrics": [
+      "lifetime",
+      "annual",
+      "commits",
+      "active_days",
+      "pull_requests",
+      "reviews",
+      "public_repos",
+      "created_year"
+    ],
+    "show_history": true
+  },
+  "animation": {
+    "intensity": 1,
+    "speed": 1
+  }
+}

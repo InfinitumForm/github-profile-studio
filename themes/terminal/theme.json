@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "name": "Terminal",
+  "colors": {
+    "light": {
+      "background": "#f6fbf7",
+      "border": "#cddfd0",
+      "primary": "#163a24",
+      "muted": "#486752",
+      "heat": [
+        "#e6eee7",
+        "#d0e8d4",
+        "#9bd0a6",
+        "#45a861",
+        "#22673a"
+      ],
+      "accent": "#258346",
+      "glow": "#258346",
+      "highlight": "#258346",
+      "banner_background": "#e6f2e8",
+      "banner_primary": "#163a24",
+      "banner_muted": "#486752",
+      "banner_decor": "#22673a"
+    },
+    "dark": {
+      "background": "#0b120d",
+      "border": "#28402e",
+      "primary": "#def5e3",
+      "muted": "#a1bda7",
+      "heat": [
+        "#15251b",
+        "#19462b",
+        "#217341",
+        "#32ab59",
+        "#80ef9c"
+      ],
+      "accent": "#32ab59",
+      "glow": "#80ef9c",
+      "highlight": "#def5e3",
+      "banner_background": "#152c1b",
+      "banner_primary": "#def5e3",
+      "banner_muted": "#a1bda7",
+      "banner_decor": "#def5e3"
+    }
+  },
+  "calendar": {
+    "cell_width": 12,
+    "cell_height": 10,
+    "column_step": 16.8,
+    "row_step": 13,
+    "radius": 0
+  },
+  "display": {
+    "metrics": [
+      "lifetime",
+      "annual",
+      "commits",
+      "active_days",
+      "pull_requests",
+      "reviews",
+      "public_repos",
+      "created_year"
+    ],
+    "show_history": true
+  },
+  "animation": {
+    "intensity": 1,
+    "speed": 1
+  }
+}

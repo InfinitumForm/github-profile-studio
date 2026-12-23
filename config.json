@@ -12,5 +12,6 @@
     {"label": "INFRASTRUCTURE", "line1": "Linux / Docker / Nginx", "line2": "Git"}
   ],
   "include_private": false,
-  "animate_activity": false
+  "animate_activity": false,
+  "theme": "infinitum"
 }

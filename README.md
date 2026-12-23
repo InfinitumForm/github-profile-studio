@@ -26,6 +26,7 @@ No external hosting, no tracking or telemetry, and no third-party Python depende
 - GitHub contribution history from account creation, a rolling 365-day activity calendar and a year-by-year bar chart.
 - Public activity and optional private contribution aggregates, subject to GitHub visibility and access rules.
 - Automatic light and dark graphics using GitHub README picture elements.
+- Four built-in visual themes and local, customizable SVG theme packages.
 - Optional animated activity heatmap with independently shimmering cells and contribution-based intensity, without JavaScript.
 - Scheduled updates through GitHub Actions, approximately every six hours, with manual refresh available.
 - No separate server, database, external image service, telemetry or Python package installation.
@@ -44,6 +45,7 @@ Create or open a **public personal repository** with exactly the same name as yo
 ```text
 assets/
 templates/
+themes/
 scripts/
 tests/
 config.json
@@ -91,17 +93,37 @@ All display settings are in [config.json](config.json). No Python editing is nec
     {"label": "INFRASTRUCTURE", "line1": "Linux / Docker / Nginx", "line2": "Git"}
   ],
   "include_private": false,
-  "animate_activity": false
+  "animate_activity": false,
+  "theme": "infinitum"
 }
 ```
 
-Exactly three stack groups are required. Each group has a label and two lines; use an empty string for an unused line. The generator validates display text lengths: name 40, title 70, eyebrow 60, tagline 85, specialties 90, and each stack field 32 characters. The default Infinitum Form palette (#07BAB9 and #203B4E) remains fixed; the text content is configurable.
+Exactly three stack groups are required. Each group has a label and two lines; use an empty string for an unused line. The generator validates display text lengths: name 40, title 70, eyebrow 60, tagline 85, specialties 90, and each stack field 32 characters. The default Infinitum Form palette (#07BAB9 and #203B4E) is preserved. Select another theme or customize your own local theme package.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/stack-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="./assets/stack-light.svg">
   <img src="./assets/stack-light.svg" alt="Example technology and infrastructure card" width="100%">
 </picture>
+
+## Themes (optional)
+
+Select one of four bundled themes with the optional `theme` setting in `config.json`:
+
+```json
+"theme": "midnight"
+```
+
+| Theme | Style |
+| --- | --- |
+| `infinitum` | Original INFINITUM FORM teal and blue-gray identity (default) |
+| `midnight` | Violet and indigo |
+| `terminal` | Green, monospace typography and square corners |
+| `monochrome` | Grayscale with rounded calendar cells |
+
+Every theme includes light and dark variants, customizable banner and stack templates, an activity template, and settings for colors, calendar cell geometry, metric visibility, annual history, and animation speed and intensity. Copy any theme directory under `themes/` to create your own. See [Theme authoring](THEMES.md) for the schema and template tokens.
+
+Upgrade from v1.0.0 or v1.1.0 by copying the updated `scripts/update_metrics.py` and `themes/` directory. Merge new optional keys into your own `config.json` rather than overwriting your existing profile. Without a `theme` setting, Infinitum remains the default and existing banner/stack templates in `templates/` are retained when present. Explicitly select `infinitum` to use the new theme package instead. Existing workflow and README image paths remain unchanged.
 
 ## Animated activity heatmap (optional)
 
@@ -115,7 +137,7 @@ Each active day has its own deterministic animation phase, duration and rhythm. 
 
 The animation is generated directly in SVG using native SVG animation elements. There is no JavaScript, extra API request, external dependency or additional GitHub Actions run. The animation repeats in compatible viewers; the original static cells remain visible if animation is unsupported or reduced motion is preferred.
 
-Existing v1.0.0 configurations continue to work without changes. To upgrade, replace `scripts/update_metrics.py`, add the optional boolean to your existing configuration without overwriting your profile details, and run the existing metrics workflow. Set it back to `false` and rerun the workflow to disable the effect. The `--static-only` command does not regenerate activity graphics.
+Existing v1.0.0 configurations continue to work without changes. To upgrade, replace `scripts/update_metrics.py` and copy `themes/`, add the optional boolean to your existing configuration without overwriting your profile details, and run the existing metrics workflow. Set it back to `false` and rerun the workflow to disable the effect. The `--static-only` command does not regenerate activity graphics.
 
 **Privacy:** the animation reveals an additional approximate daily activity-volume band (1, 2-3, 4-7, 8-15, 16-31 or 32+ contributions). The exact daily count is not embedded as a separate value. Consider this before enabling it for a profile that includes private activity. The feature is disabled by default.
 
@@ -186,7 +208,8 @@ The generator validates all SVGs before replacement. An API error or incomplete 
 .github/workflows/   Automation and CI
 assets/              Generated light and dark SVGs
 scripts/             Python generator
-templates/           Banner and stack SVG templates
+templates/           Legacy banner and stack SVG templates
+themes/              Versioned local themes and SVG templates
 tests/               Offline test suite
 config.json          Profile configuration
 PROFILE.md           Copy-ready profile README sections
@@ -196,7 +219,7 @@ PROFILE.md           Copy-ready profile README sections
 
 Bug reports and focused pull requests are welcome. Keep the standard-library-only architecture, Infinitum Form visual identity and least-privilege security model intact. Never include credentials or private repository data in issues or tests.
 
-[Version 1.0.0](https://github.com/InfinitumForm/github-profile-studio/releases/tag/v1.0.0) is the initial public release. All 20 offline automated tests passed locally and in GitHub Actions using synthetic API fixtures. End-to-end verification of the reusable workflow with real GitHub credentials, including default-mode authentication, classic token scope validation and scheduled runs, remains open. See [RELEASE.md](RELEASE.md) for verification status and [CHANGELOG.md](CHANGELOG.md) for version history.
+[Version 1.0.0](https://github.com/InfinitumForm/github-profile-studio/releases/tag/v1.0.0) is the initial public release. Version 1.2.0 adds a local theme system to the optional animated heatmap introduced in 1.1.0. All 20 offline automated tests passed locally and in GitHub Actions using synthetic API fixtures. End-to-end verification of the reusable workflow with real GitHub credentials, including default-mode authentication, classic token scope validation and scheduled runs, remains open. See [RELEASE.md](RELEASE.md) for verification status and [CHANGELOG.md](CHANGELOG.md) for version history.
 
 ## License
 

@@ -40,18 +40,133 @@ HISTORY_QUERY = """query HistoricalMetrics($from: DateTime!, $to: DateTime!) {
     }
   }
 }"""
-PALETTES = {
-    "light": ("#ffffff", "#d2d8dc", "#203B4E", "#506574",
-              ("#edf1f2", "#cdeeed", "#83dcdb", "#07BAB9", "#203B4E")),
-    "dark": ("#161b22", "#30363d", "#e6edf3", "#9eacba",
-             ("#212830", "#174348", "#246b70", "#07BAB9", "#83dcdb")),
-}
+PALETTES = ("light", "dark")
 LEVELS = ("NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE")
 ONE_SECOND = timedelta(seconds=1)
 
 
 class MetricsError(RuntimeError):
     """An error whose message is safe to print in Actions logs."""
+
+
+THEME_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+TOKEN = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
+METRIC_KEYS = ("lifetime", "annual", "commits", "active_days", "pull_requests",
+               "reviews", "public_repos", "created_year")
+COLOR_KEYS = {"background", "border", "primary", "muted", "accent", "glow",
+              "highlight", "banner_background", "banner_primary", "banner_muted", "banner_decor"}
+PROFILE_TOKENS = {"NAME", "TITLE", "EYEBROW", "TAGLINE", "SPECIALTIES"}
+STACK_TOKENS = {f"GROUP{i}" for i in range(1, 4)} | {f"LINE{i}{suffix}" for i in range(1, 4) for suffix in ("A", "B")}
+ACTIVITY_BLOCKS = {"ANIMATION_STYLE", "TITLE_BLOCK", "METRICS_BLOCK",
+                   "CALENDAR_BLOCK", "HISTORY_BLOCK", "FOOTER_BLOCK"}
+COLOR_TOKENS = {key.upper() for key in COLOR_KEYS}
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+SVG_TAGS = {"svg", "g", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+            "path", "text", "tspan", "title", "desc", "defs", "clipPath", "mask",
+            "linearGradient", "radialGradient", "stop", "pattern", "use"}
+
+
+def numeric(value, low, high):
+    """Accept finite, bounded JSON numbers; reject booleans."""
+    return type(value) in (int, float) and low <= value <= high
+
+
+def validate_template(source, allowed_tokens, required_tokens=()):
+    """Accept local, declarative SVG markup only; generated animation is separate."""
+    if len(source) > 250_000 or re.search(r"<!DOCTYPE|<!ENTITY|<\?", source, re.I):
+        raise ValueError("Unsafe SVG template.")
+    root = ElementTree.fromstring(source)
+    if root.tag != f"{{{SVG_NAMESPACE}}}svg":
+        raise ValueError("Expected an SVG template.")
+    seen = TOKEN.findall(source)
+    if set(seen) - allowed_tokens or any(seen.count(key) != 1 for key in required_tokens):
+        raise ValueError("Invalid SVG template placeholders.")
+    block_text = [key for node in root.iter() for text in (node.text, node.tail)
+                  if text for key in TOKEN.findall(text)]
+    if any(block_text.count(key) != 1 for key in required_tokens):
+        raise ValueError("Activity blocks must be in SVG text positions.")
+    safe_attributes = COLOR_TOKENS | {"HEIGHT", "FRAME_HEIGHT"}
+    for node in root.iter():
+        if not node.tag.startswith(f"{{{SVG_NAMESPACE}}}") or node.tag.split("}", 1)[1] not in SVG_TAGS:
+            raise ValueError("Unsupported SVG template element.")
+        for attr, value in node.attrib.items():
+            local = attr.rsplit("}", 1)[-1].lower()
+            if local.startswith("on") or local in {"style", "base", "src"} or "\\" in value:
+                raise ValueError("Unsafe SVG template attribute.")
+            if set(TOKEN.findall(value)) - safe_attributes:
+                raise ValueError("Only visual placeholders may appear in attributes.")
+            if local == "href" and not re.fullmatch(r"#[A-Za-z_][\w.:-]*", value):
+                raise ValueError("External SVG reference is not allowed.")
+            if re.search(r"url\s*\(", value, re.I):
+                if not re.fullmatch(r"url\(#[A-Za-z_][\w.:-]*\)", value):
+                    raise ValueError("External SVG reference is not allowed.")
+    return source
+
+
+def load_theme(name="infinitum"):
+    """Load a versioned, local theme package before collecting any metrics."""
+    if not isinstance(name, str) or not THEME_NAME.fullmatch(name):
+        raise ValueError("Invalid theme name.")
+    base = (ROOT / "themes").resolve()
+    directory = (base / name).resolve()
+    if directory.parent != base:
+        raise ValueError("Theme must be inside the themes directory.")
+
+    def read(filename):
+        path = (directory / filename).resolve()
+        if path.parent != directory or path.stat().st_size > 250_000:
+            raise ValueError("Invalid theme file.")
+        return path.read_text(encoding="utf-8")
+
+    spec = json.loads(read("theme.json"))
+    if set(spec) != {"schema_version", "name", "colors", "calendar", "display", "animation"} or type(spec["schema_version"]) is not int or spec["schema_version"] != 1:
+        raise ValueError("Unsupported theme schema.")
+    if not isinstance(spec["name"], str) or not 1 <= len(spec["name"]) <= 60:
+        raise ValueError("Invalid theme display name.")
+    if set(spec["colors"]) != {"light", "dark"}:
+        raise ValueError("Both theme variants are required.")
+    for palette in spec["colors"].values():
+        if set(palette) != COLOR_KEYS | {"heat"} or type(palette["heat"]) is not list or len(palette["heat"]) != 5:
+            raise ValueError("Invalid theme palette.")
+        for value in [palette[key] for key in COLOR_KEYS] + palette["heat"]:
+            if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+                raise ValueError("Theme colors must be six-digit hex values.")
+    cell = spec["calendar"]
+    if set(cell) != {"cell_width", "cell_height", "column_step", "row_step", "radius"}:
+        raise ValueError("Invalid calendar geometry.")
+    if not (numeric(cell["cell_width"], 2, 16) and numeric(cell["cell_height"], 2, 12)
+            and numeric(cell["column_step"], cell["cell_width"] + 1, 17)
+            and numeric(cell["row_step"], cell["cell_height"] + 1, 13)
+            and numeric(cell["radius"], 0, min(cell["cell_width"], cell["cell_height"]) / 2)
+            and 28 + 52 * cell["column_step"] + cell["cell_width"] <= 932
+            and 223 + 6 * cell["row_step"] + cell["cell_height"] <= 313):
+        raise ValueError("Calendar geometry exceeds the activity layout.")
+    display = spec["display"]
+    if set(display) != {"metrics", "show_history"} or type(display["show_history"]) is not bool:
+        raise ValueError("Invalid theme display settings.")
+    selected = display["metrics"]
+    if not isinstance(selected, list) or any(not isinstance(key, str) or key not in METRIC_KEYS for key in selected) or len(set(selected)) != len(selected):
+        raise ValueError("Invalid theme metric selection.")
+    animation = spec["animation"]
+    if set(animation) != {"intensity", "speed"} or not numeric(animation["intensity"], 0, 1) or not numeric(animation["speed"], 0.75, 1.25):
+        raise ValueError("Invalid theme animation settings.")
+
+    templates = {"activity": validate_template(read("activity.svg"), COLOR_TOKENS | {"HEIGHT", "FRAME_HEIGHT"} | ACTIVITY_BLOCKS, ACTIVITY_BLOCKS)}
+    for variant in ("light", "dark"):
+        for kind, tokens in (("banner", PROFILE_TOKENS), ("stack", STACK_TOKENS)):
+            filename = f"{kind}-{variant}.svg"
+            templates[filename] = validate_template(read(filename), COLOR_TOKENS | tokens)
+    spec["templates"] = templates
+    return spec
+
+
+def visual_tokens(palette):
+    return {key.upper(): palette[key] for key in COLOR_KEYS}
+
+
+def substitute(source, values):
+    """Resolve only known tokens in a single pass."""
+    return TOKEN.sub(lambda match: values[match[1]], source)
 
 
 def count(value):
@@ -180,7 +295,7 @@ def fetch_metrics(token, now, login, private):
     }
 
 
-def fit_text(value, width, size, spacing=0):
+def fit_text(value, width, size, spacing=0, monospace=False):
     """Constrain long text to its SVG slot without stretching short labels."""
     units = 0
     for char in value:
@@ -192,6 +307,8 @@ def fit_text(value, width, size, spacing=0):
             units += 1.1
         else:
             units += .8 if char.isupper() else .65
+    if monospace:
+        units = max(units, len(value) * .65)
     estimated = units * size + max(0, spacing) * len(value)
     return f' textLength="{width:g}" lengthAdjust="spacingAndGlyphs"' if estimated > width else ""
 
@@ -203,7 +320,7 @@ TWINKLE_STYLE = (
 )
 
 
-def twinkle_overlay(day, contributions, level, theme, x, y):
+def twinkle_overlay(day, contributions, level, theme, x, y, theme_data=None):
     """Render a self-contained SVG highlight for an active calendar cell."""
     if contributions == 0 or level == 0:
         return ""
@@ -219,11 +336,15 @@ def twinkle_overlay(day, contributions, level, theme, x, y):
     # contribution levels. Do not encode exact daily counts in the public SVG.
     volume = min(contributions.bit_length(), 6) / 6
     strength = 0.65 * (level / 4) + 0.35 * volume
-    peak = 0.15 + 0.55 * strength
-    duration = 5.5 + 5.5 * unit(0) - 1.5 * strength
+    theme_data = theme_data if theme_data is not None else load_theme()
+    cell = theme_data["calendar"]
+    animation = theme_data["animation"]
+    palette = theme_data["colors"][theme]
+    peak = (0.15 + 0.55 * strength) * animation["intensity"]
+    duration = (5.5 + 5.5 * unit(0) - 1.5 * strength) / animation["speed"]
     phase = duration * unit(2)
-    accent = "#83dcdb" if theme == "dark" else "#07BAB9"
-    highlight = "#e6edf3" if theme == "dark" else accent
+    accent = palette["glow"]
+    highlight = palette["highlight"]
 
     # Uneven keyframes and smooth interpolation create a gentle shimmer.
     rise = 0.16 + 0.12 * unit(4)
@@ -233,7 +354,7 @@ def twinkle_overlay(day, contributions, level, theme, x, y):
     times = f"0;{rise:.4f};0.46;{echo:.4f};0.87;1"
     return (
         f'<rect class="activity-twinkle" aria-hidden="true" x="{x}" y="{y}" '
-        f'width="12" height="10" rx="2" fill="{highlight}" stroke="{accent}" '
+        f'width="{cell["cell_width"]:g}" height="{cell["cell_height"]:g}" rx="{cell["radius"]:g}" fill="{highlight}" stroke="{accent}" '
         'stroke-width="0.8" opacity="0">'
         f'<animate attributeName="opacity" values="{values}" keyTimes="{times}" '
         'calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;'
@@ -243,26 +364,31 @@ def twinkle_overlay(day, contributions, level, theme, x, y):
     )
 
 
-def render(data, theme, now, animate_activity=False):
+def render(data, theme, now, animate_activity=False, theme_data=None):
     """Render only validated counts, dates, and fixed labels; no repository details."""
-    background, border, primary, muted, heat = PALETTES[theme]
+    theme_data = theme_data if theme_data is not None else load_theme()
+    palette = theme_data["colors"][theme]
+    border, primary, muted, heat, accent = (palette[key] for key in ("border", "primary", "muted", "heat", "accent"))
+    cell = theme_data["calendar"]
+    display = theme_data["display"]
     years = data["years"]
-    # Preserve the brand palette and 960px layout from Adaptive Edition.
-    height = 500
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="{height}" viewBox="0 0 960 {height}" role="img" aria-label="GitHub contribution metrics">',
-             f'<rect x="1" y="1" width="958" height="{height-2}" rx="8" fill="{background}" stroke="{border}"/>',
-             '<g font-family="Arial,Helvetica,sans-serif">',
-             '<rect x="28" y="18" width="24" height="3" fill="#07BAB9"/>']
-    if animate_activity:
-        parts.insert(1, TWINKLE_STYLE)
+    height = 500 if display["show_history"] else 365
+    parts = []
+    blocks = {}
+    monospace = "monospace" in theme_data["templates"]["activity"].lower()
+
+    def finish_block(key):
+        blocks[key] = "\n".join(parts) + "\n" if parts else ""
+        parts.clear()
 
     def text(x, y, value, size=12, color=muted, weight=400, anchor="start", width=None):
         value = str(value)
-        fit = fit_text(value, width, size) if width is not None else ""
+        fit = fit_text(value, width, size, monospace=monospace) if width is not None else ""
         parts.append(f'<text x="{x}" y="{y}" fill="{color}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}"{fit}>{escape(value)}</text>')
 
     text(28, 43, "Engineering activity", 22, primary, 600)
     text(28, 62, "Public + private activity available through GitHub" if data["private_mode"] else "Activity visible to the workflow token", 12)
+    finish_block("TITLE_BLOCK")
     metrics = [
         (sum(years.values()), "LIFETIME CONTRIBUTIONS"),
         (data["annual"], "CONTRIBUTIONS / 365 DAYS"),
@@ -273,12 +399,14 @@ def render(data, theme, now, animate_activity=False):
         (data["public_repos"], "PUBLIC REPOSITORIES"),
         (data["created_year"], "GITHUB MEMBER SINCE"),
     ]
-    for i, (value, label) in enumerate(metrics):
+    selected = [dict(zip(METRIC_KEYS, metrics))[key] for key in display["metrics"]]
+    for i, (value, label) in enumerate(selected):
         x, y = 28 + (i % 4) * 228, 97 + (i // 4) * 65
         if i % 4:
             parts.append(f'<path d="M{x-10} {y-24}V{y+23}" stroke="{border}"/>')
-        text(x, y, str(value) if i == 7 else f"{value:,}", 25, primary, 700)
+        text(x, y, str(value) if display["metrics"][i] == "created_year" else f"{value:,}", 25, primary, 700)
         text(x, y+20, label, 10)
+    finish_block("METRICS_BLOCK")
     text(28, 211, "Contribution calendar / last 365 days (UTC)")
     # Align columns to Sundays and leave dates before account creation blank if omitted by GitHub.
     first = data["first_day"]
@@ -289,27 +417,34 @@ def render(data, theme, now, animate_activity=False):
         if day not in data["days"]:
             continue
         contributions, level = data["days"][day]
-        x, y = f"{28+column*16.8:.1f}", 223+row*13
-        parts.append(f'<rect x="{x}" y="{y}" width="12" height="10" rx="2" fill="{heat[level]}"/>')
+        x, y = f"{28+column*cell['column_step']:.1f}", f"{223+row*cell['row_step']:g}"
+        parts.append(f'<rect x="{x}" y="{y}" width="{cell["cell_width"]:g}" height="{cell["cell_height"]:g}" rx="{cell["radius"]:g}" fill="{heat[level]}"/>')
         if animate_activity and contributions > 0:
-            parts.append(twinkle_overlay(day, contributions, level, theme, x, y))
-    text(28, 331, "Contributions by calendar year", 15, primary, 600)
-    max_count = max(1, max(years.values()))
-    slot = 904 / len(years)
-    for i, (year, value) in enumerate(sorted(years.items())):
-        center = 28 + (i + 0.5) * slot
-        base = 421
-        bar = 60 * value / max_count
-        parts.append(f'<rect x="{center-min(17, slot * .32):.1f}" y="{base-bar:.1f}" width="{min(34, slot * .64):.1f}" height="{bar:.1f}" rx="2" fill="#07BAB9"/>')
-        text(f"{center:.1f}", f"{base-bar-6:.1f}", f"{value:,}", 10, primary, 600, "middle", width=slot-4)
-        text(f"{center:.1f}", base+15, year, 10, muted, 400, "middle")
+            parts.append(twinkle_overlay(day, contributions, level, theme, x, y, theme_data))
+    finish_block("CALENDAR_BLOCK")
+    if display["show_history"]:
+        text(28, 331, "Contributions by calendar year", 15, primary, 600)
+        max_count = max(1, max(years.values()))
+        slot = 904 / len(years)
+        for i, (year, value) in enumerate(sorted(years.items())):
+            center = 28 + (i + 0.5) * slot
+            base = 421
+            bar = 60 * value / max_count
+            parts.append(f'<rect x="{center-min(17, slot * .32):.1f}" y="{base-bar:.1f}" width="{min(34, slot * .64):.1f}" height="{bar:.1f}" rx="2" fill="{accent}"/>')
+            text(f"{center:.1f}", f"{base-bar-6:.1f}", f"{value:,}", 10, primary, 600, "middle", width=slot-4)
+            text(f"{center:.1f}", base+15, year, 10, muted, 400, "middle")
+    finish_block("HISTORY_BLOCK")
     footer_y = height - 26
     text(28, footer_y-16, "Totals follow GitHub contribution rules; inaccessible activity may be anonymized or excluded.", 11)
     text(28, footer_y, "Updated " + now.strftime("%Y-%m-%d %H:%M UTC"), 11)
     if data["restricted"]:
         text(932, footer_y, f'{data["restricted"]:,} restricted contributions reported / 365D', 10, muted, 400, "end")
-    parts.append("</g></svg>")
-    return "\n".join(parts) + "\n"
+    finish_block("FOOTER_BLOCK")
+    values = visual_tokens(palette)
+    values.update(blocks)
+    values.update(HEIGHT=str(height), FRAME_HEIGHT=str(height-2),
+                  ANIMATION_STYLE=TWINKLE_STYLE + "\n" if animate_activity else "")
+    return substitute(theme_data["templates"]["activity"], values)
 
 
 def read_config():
@@ -318,12 +453,14 @@ def read_config():
     profile = config["profile"]
     limits = {"name": 40, "title": 70, "eyebrow": 60, "tagline": 85, "specialties": 90}
     required = {"profile", "stack", "include_private"}
-    if not required <= set(config) <= required | {"animate_activity"} or set(profile) != set(limits):
+    if not required <= set(config) <= required | {"animate_activity", "theme"} or set(profile) != set(limits):
         raise ValueError("Invalid configuration keys.")
     if type(config["include_private"]) is not bool:
         raise ValueError("include_private must be boolean.")
     if type(config.get("animate_activity", False)) is not bool:
         raise ValueError("animate_activity must be boolean.")
+    if not isinstance(config.get("theme", "infinitum"), str) or not THEME_NAME.fullmatch(config.get("theme", "infinitum")):
+        raise ValueError("Invalid theme name.")
     def check(value, limit):
         if not isinstance(value, str) or len(value) > limit or any(
             ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF or c in "\ufffe\uffff" for c in value
@@ -341,25 +478,38 @@ def read_config():
     return config
 
 
-def render_static(config, theme):
-    """Reuse the original Infinitum Form geometry and color palette."""
+def render_static(config, theme, theme_data=None):
+    """Render themed banner and stack; preserve legacy templates for old configs."""
+    theme_data = theme_data if theme_data is not None else load_theme(config.get("theme", "infinitum"))
     values = {key.upper(): value for key, value in config["profile"].items()}
     for i, group in enumerate(config["stack"], 1):
         values.update({f"GROUP{i}": group["label"], f"LINE{i}A": group["line1"], f"LINE{i}B": group["line2"]})
     result = {}
     for name in ("banner", "stack"):
-        source = (ROOT / "templates" / f"{name}-{theme}.svg").read_text(encoding="utf-8")
+        filename = f"{name}-{theme}.svg"
+        legacy = ROOT / "templates" / filename
+        if "theme" not in config and legacy.is_file():
+            source = validate_template(legacy.read_text(encoding="utf-8"), PROFILE_TOKENS if name == "banner" else STACK_TOKENS)
+        else:
+            source = theme_data["templates"][filename]
+            colors = visual_tokens(theme_data["colors"][theme])
+            source = TOKEN.sub(lambda match: colors.get(match[1], match[0]), source)
+        monospace = "monospace" in source.lower()
+
         def fit_line(match):
             tag, key, bare_key = match.groups()
             if tag is None:
                 return escape(values[bare_key])
             if name == "banner":
-                x = int(re.search(r' x="(\d+)"', tag)[1])
-                size = int(re.search(r' font-size="(\d+)"', tag)[1])
+                x_match = re.search(r' x="(\d+(?:\.\d+)?)"', tag)
+                size_match = re.search(r' font-size="(\d+(?:\.\d+)?)"', tag)
+                if not x_match or not size_match:
+                    return f'{tag}>{escape(values[key])}</text>'
+                x, size = float(x_match[1]), float(size_match[1])
                 spacing = re.search(r' letter-spacing="([^"]+)"', tag)
-                fit = fit_text(values[key], 916 - x, size, float(spacing[1]) if spacing else 0)
+                fit = fit_text(values[key], max(1, 916 - x), size, float(spacing[1]) if spacing else 0, monospace=monospace)
             else:
-                fit = fit_text(values[key], 270, 12 if key.startswith("GROUP") else 16)
+                fit = fit_text(values[key], 270, 12 if key.startswith("GROUP") else 16, monospace=monospace)
             return f'{tag}{fit}>{escape(values[key])}</text>'
 
         result[f"{name}-{theme}.svg"] = re.sub(
@@ -387,9 +537,13 @@ def main():
     parser.add_argument("--login", default=os.environ.get("GITHUB_REPOSITORY_OWNER", ""), help="GitHub account login for local runs.")
     args = parser.parse_args()
     config = read_config()
+    try:
+        theme_data = load_theme(config.get("theme", "infinitum"))
+    except (OSError, ValueError, TypeError, KeyError, ElementTree.ParseError):
+        raise MetricsError("Invalid or missing theme. Check the theme folder and schema.") from None
     variants = {}
     for theme in PALETTES:
-        variants.update(render_static(config, theme))
+        variants.update(render_static(config, theme, theme_data))
     if not args.static_only:
         login = args.login.strip()
         if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", login):
@@ -403,7 +557,7 @@ def main():
         now = datetime.now(timezone.utc).replace(microsecond=0)
         data = fetch_metrics(token, now, login, private)
         variants.update({
-            f"activity-{theme}.svg": render(data, theme, now, config.get("animate_activity", False))
+            f"activity-{theme}.svg": render(data, theme, now, config.get("animate_activity", False), theme_data)
             for theme in PALETTES
         })
     write_assets(variants)
